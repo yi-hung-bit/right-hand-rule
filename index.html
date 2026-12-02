@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>右手定則偵測台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 實驗課講義上的電磁學示意圖，清楚、可直接上課用
+   IDEA: 課本的磁場圖（⊙ ⊗、銅導線、紅色的力）旁邊放一面「會讀手勢的鏡子」
+   PICTURE: 左邊題目示意圖，右邊鏡頭畫面＋手部骨架與三個方向箭頭
+   COLOUR and TYPE: 白紙、墨色；磁場普魯士藍、電流銅色、力洋紅；Noto Serif TC 標題 + Noto Sans TC
+   LAYOUT: 頂端模式分頁，兩欄（題目｜鏡頭），下方作答與回饋；窄螢幕上下堆疊 */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfaf7,#101318);--card:light-dark(#ffffff,#181c24);--ink:light-dark(#14171f,#e8ebf1);
+ --mute:light-dark(#5d6372,#9aa3b4);--line:light-dark(#dedad1,#2b313d);
+ --cu:light-dark(#b0661f,#e0954e);--bf:light-dark(#0b4f8a,#62a8ea);--fr:light-dark(#c1121f,#ff5f68);
+ --ok:light-dark(#18794a,#4bd08b);--soft:light-dark(#f1eee7,#212632)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(26px,3.4vw,38px)/1.1 "Noto Serif TC",serif;margin:0}
+h1 small{display:block;font:400 15px/1.5 "Noto Sans TC",sans-serif;color:var(--mute);margin-top:6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px;padding:8px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--bf);outline-offset:2px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;padding:12px max(4vw,16px) 28px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+#prompt{font-size:18px;font-weight:500;margin:0 0 10px;min-height:3.2em}
+#prompt b{font-weight:700}
+#fig svg{width:100%;height:auto;display:block;background:var(--soft);border-radius:12px}
+.tip{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--cu);background:var(--soft);border-radius:6px;font-size:15px}
+.camwrap{position:relative;aspect-ratio:4/3;background:#0d0f14;border-radius:12px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#camMsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#dfe3ea;padding:20px;font-size:15px}
+#camMsg button{background:#fff;color:#111;border:0;font-weight:700;margin-top:10px}
+.ring{position:absolute;right:12px;top:12px;width:64px;height:64px}
+.rows{display:grid;gap:6px;margin-top:12px}
+.row{display:grid;grid-template-columns:5.2em 6.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;padding:6px 10px;border-radius:10px;background:var(--soft);font-size:15px}
+.row.off{opacity:.38}
+.row .nm{font-weight:700}.row .v{font-weight:700;white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--mute)}
+.row.good .bar i{background:var(--ok)}.row.good .v{color:var(--ok)}
+.row .tg{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+#status{margin:10px 0 0;font-weight:500;min-height:1.6em}
+#status.warn{color:var(--fr)}#status.good{color:var(--ok)}
+.below{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+#askQ{margin:0 0 10px;font-weight:700;font-size:17px}
+#opts{display:flex;flex-wrap:wrap;gap:8px}
+#opts button{min-width:7.5em}
+#opts button.right{background:var(--ok);color:#fff;border-color:var(--ok)}
+#opts button.wrong{background:var(--fr);color:#fff;border-color:var(--fr)}
+#feedback{margin:12px 0 0;min-height:1.6em}
+#feedback.ok b{color:var(--ok)}#feedback.no b{color:var(--fr)}
+#next{margin-top:12px;background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.score{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.score div{font-size:14px;color:var(--mute)}.score strong{display:block;font:700 34px/1.1 "Noto Serif TC",serif;color:var(--ink)}
+label.ck{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;cursor:pointer}
+label.ck input{width:20px;height:20px}
+.legend{font-size:14px;color:var(--mute);margin-top:10px}
+.hidden{display:none!important}
+@media(max-width:820px){main,.below{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.row{grid-template-columns:4.2em 5.6em minmax(0,1fr);}.row .tg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>右手定則偵測台<small>開鏡頭擺出右手手勢，系統即時判斷拇指、四指、掌心的方向</small></h1>
+  <nav class="tabs" id="tabs" aria-label="模式"></nav>
+</header>
+<main>
+  <section class="card">
+    <p id="prompt">載入中…</p>
+    <div id="fig"></div>
+    <p class="tip" id="tip"></p>
+    <p class="legend">⊙ 由螢幕指向你（穿出螢幕）；⊗ 由你指向螢幕（穿入螢幕）。「左、右」以你自己的左右為準（畫面是鏡像）。</p>
+  </section>
+  <section class="card">
+    <div class="camwrap">
+      <canvas id="cv" width="640" height="480"></canvas>
+      <div id="camMsg"><div>沒有鏡頭也能用按鈕作答。<br>開鏡頭後，要先擺對手勢才能作答。<br><button id="camBtn">開啟鏡頭</button></div></div>
+      <svg class="ring hidden" id="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.25)" stroke-width="6"/><circle id="ringArc" cx="32" cy="32" r="26" fill="none" stroke="#4bd08b" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 32 32)"/></svg>
+    </div>
+    <div class="rows" id="rows"></div>
+    <p id="status"></p>
+    <button id="camStop" class="hidden" style="margin-top:6px">關閉鏡頭</button>
+  </section>
+  <div class="below">
+    <section class="card" id="askCard">
+      <p id="askQ"></p>
+      <div id="opts"></div>
+      <p id="feedback"></p>
+      <button id="next" class="hidden">下一題 →</button>
+    </section>
+    <section class="card">
+      <div class="score">
+        <div><strong id="sc">0 / 0</strong>答對／作答</div>
+        <div><strong id="st">0</strong>連續答對</div>
+      </div>
+      <label class="ck"><input type="checkbox" id="tips" checked>顯示口訣</label>
+      <label class="ck"><input type="checkbox" id="swap">左右手判斷顛倒了？勾這裡對調</label>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script>
+{
+/* ---------- 方向與向量 ---------- */
+// 學生座標：R=學生的右、U=上、O=由螢幕指向學生（穿出螢幕）。右手座標系 R×U=O
+const D={R:[1,0,0],L:[-1,0,0],U:[0,1,0],D:[0,-1,0],O:[0,0,1],I:[0,0,-1]};
+const KEYS=Object.keys(D);
+const NAME={R:'向右',L:'向左',U:'向上',D:'向下',O:'穿出螢幕（⊙）',I:'穿入螢幕（⊗）'};
+const SHORT={R:'→ 右',L:'← 左',U:'↑ 上',D:'↓ 下',O:'⊙ 出',I:'⊗ 入'};
+const NEG={R:'L',L:'R',U:'D',D:'U',O:'I',I:'O'};
+const PART={thumb:'拇指',fingers:'四指',palm:'掌心'};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const nrm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+const nearest=v=>{let best='R',c=-2;for(const k of KEYS){const d=dot(v,D[k]);if(d>c){c=d;best=k}}return [best,c]};
+const crossK=(a,b)=>nearest(cross(D[a],D[b]))[0];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const perpTo=k=>KEYS.filter(x=>dot(D[x],D[k])===0);
+const INPLANE=['R','L','U','D'];
+
+/* 由 MediaPipe 手部 3D 關鍵點算出三個方向（selfieMode 下影像已鏡像：R=+x, U=-y, O=+z） */
+function analyze(lm){
+  const P=lm.map(p=>[p.x,-p.y,p.z]);
+  const thumb=nrm(sub(P[4],P[2]));
+  let f=[0,0,0];
+  for(const [t,m] of [[8,5],[12,9],[16,13],[20,17]]){const v=nrm(sub(P[t],P[m]));f=f.map((x,i)=>x+v[i])}
+  const fingers=nrm(f);
+  // 右手：掌心法向量 = (食指根 - 小指根) × (中指根 - 手腕)
+  const palm=nrm(cross(sub(P[5],P[17]),sub(P[9],P[0])));
+  return {thumb,fingers,palm};
+}
+
+/* ---------- 題目產生 ---------- */
+function perpPair(){const a=pick(KEYS);return [a,pick(perpTo(a))]}
+const dirOpts=()=>KEYS.map(k=>({k,label:NAME[k]}));
+
+const GEN={
+ wire(){
+  const W=pick(KEYS);let r;
+  r=pick(INPLANE.filter(x=>dot(D[x],D[W])===0));
+  const B=crossK(W,r);
+  return {mode:'wire',W,r,B,
+   text:`長直導線電流 <b>I ${NAME[W]}</b>。請用右手握住導線：<b>拇指指向電流</b>。`,
+   pose:{thumb:W},roles:{thumb:'電流 I',fingers:'磁場繞向',palm:'—'},hidden:null,
+   ask:{q:'P 點的磁場方向是？（看你四指彎過 P 點時的方向）',opts:dirOpts(),ans:B},
+   explain:`拇指指電流（${NAME[W]}），四指彎曲方向就是磁場繞行方向；經過 P 點時，磁場<b>${NAME[B]}</b>。`};
+ },
+ coil(){
+  if(Math.random()<.6){ // 側視螺線管
+   const front=pick(INPLANE),axis=crossK('O',front),horiz=(axis==='R'||axis==='L');
+   const endName=k=>({R:'右端',L:'左端',U:'上端',D:'下端'})[k];
+   if(Math.random()<.5){
+    return {mode:'coil',kind:'side',front,axis,showN:false,
+     text:`螺線管通電流，<b>靠近你這一側</b>的導線電流<b>${NAME[front]}</b>。請用右手：四指順著電流方向彎，<b>拇指指向 N 極</b>。`,
+     pose:{thumb:axis},poseIsAnswer:true,roles:{thumb:'N 極',fingers:'電流繞向',palm:'—'},hidden:null,
+     ask:{q:'N 極在哪一端？',opts:[axis,NEG[axis]].sort().map(k=>({k,label:endName(k)})),ans:axis},
+     explain:`四指順著電流彎，拇指指向<b>${endName(axis)}</b>，所以 N 極在${endName(axis)}（管內磁場${NAME[axis]}）。`};
+   }
+   const opts=INPLANE.filter(x=>dot(D[x],D[axis])===0);
+   return {mode:'coil',kind:'side',front,axis,showN:true,
+    text:`螺線管的 <b>N 極在${endName(axis)}</b>。請用右手：<b>拇指指向 N 極</b>，再看四指彎曲的方向。`,
+    pose:{thumb:axis},roles:{thumb:'N 極',fingers:'電流繞向',palm:'—'},hidden:null,
+    ask:{q:'靠近你這一側的導線，電流方向是？',opts:opts.map(k=>({k,label:NAME[k]})),ans:front},
+    explain:`拇指指 N 極（${endName(axis)}），四指彎曲方向即電流方向：靠近你這一側的導線電流<b>${NAME[front]}</b>。`};
+  }
+  const ccw=Math.random()<.5,axis=ccw?'O':'I';
+  if(Math.random()<.5){
+   return {mode:'coil',kind:'face',ccw,axis,showN:false,
+    text:`圓形線圈電流方向如圖（從你這邊看是<b>${ccw?'逆時針':'順時針'}</b>）。請用右手：四指順著電流彎，<b>拇指指向 N 極</b>。`,
+    pose:{thumb:axis},poseIsAnswer:true,roles:{thumb:'N 極',fingers:'電流繞向',palm:'—'},hidden:null,
+    ask:{q:'線圈的 N 極朝向哪裡？',opts:[{k:'O',label:'朝向你（⊙）'},{k:'I',label:'朝向螢幕（⊗）'}],ans:axis},
+    explain:`${ccw?'逆':'順'}時針電流，拇指${ccw?'指向你':'指向螢幕'}，所以 N 極<b>${ccw?'朝向你':'朝向螢幕'}</b>。`};
+  }
+  return {mode:'coil',kind:'face',ccw,axis,showN:true,
+   text:`圓形線圈的 <b>N 極${ccw?'朝向你（⊙）':'朝向螢幕（⊗）'}</b>。請用右手：<b>拇指指向 N 極</b>，再看四指怎麼彎。`,
+   pose:{thumb:axis},roles:{thumb:'N 極',fingers:'電流繞向',palm:'—'},hidden:null,
+   ask:{q:'從你這邊看，線圈電流是？',opts:[{k:'ccw',label:'逆時針'},{k:'cw',label:'順時針'}],ans:ccw?'ccw':'cw'},
+   explain:`拇指${ccw?'指向你':'指向螢幕'}時，從你這邊看四指是<b>${ccw?'逆時針':'順時針'}</b>彎。`};
+ },
+ palm(){
+  const [I,B]=perpPair(),F=crossK(I,B),unk=pick(['F','F','B','I']);
+  const map={I:['thumb',I],B:['fingers',B],F:['palm',F]};
+  const pose={};for(const q of ['I','B','F'])if(q!==unk)pose[map[q][0]]=map[q][1];
+  const qn={I:'電流 I',B:'磁場 B',F:'磁力 F'};
+  const given=['I','B','F'].filter(q=>q!==unk).map(q=>`<b>${qn[q]} ${NAME[map[q][1]]}</b>`).join('、');
+  const HOW={I:'拇指指電流',B:'四指指磁場',F:'掌心朝向磁力'};
+  const how=['I','B','F'].filter(q=>q!==unk).map(q=>HOW[q]).join('、');
+  return {mode:'palm',I,B,F,unk,
+   text:`載流導線在磁場中：${given}。請擺右手開掌：${how}。`,
+   pose,roles:{thumb:'電流 I',fingers:'磁場 B',palm:'磁力 F'},hidden:map[unk][0],
+   ask:{q:`${qn[unk]}的方向是？（看你的${PART[map[unk][0]]}）`,opts:dirOpts(),ans:map[unk][1]},
+   explain:`右手開掌：拇指 → I（${NAME[I]}），四指 → B（${NAME[B]}），掌心推出 → F（${NAME[F]}）。答案：<b>${NAME[map[unk][1]]}</b>。`};
+ },
+ charge(){
+  const [v,B]=perpPair(),neg=Math.random()<.5,F=neg?crossK(NEG[v],B):crossK(v,B),th=neg?NEG[v]:v;
+  return {mode:'charge',v,B,F,neg,
+   text:`${neg?'<b>電子（帶負電）</b>':'<b>質子（帶正電）</b>'}以速度 <b>v ${NAME[v]}</b> 進入<b>磁場 B ${NAME[B]}</b>。請擺右手開掌${neg?'——注意電荷的正負':''}：拇指、四指各要指哪裡？`,
+   pose:{thumb:th,fingers:B},roles:{thumb:'看電荷正負',fingers:'磁場 B',palm:'磁力 F'},hidden:'palm',
+   ask:{q:'粒子受的磁力方向是？（看你的掌心）',opts:dirOpts(),ans:F},
+   explain:`${neg?`電子帶負電，拇指要指 v 的<b>反方向</b>（${NAME[th]}）；`:`正電荷拇指指 v（${NAME[v]}）；`}四指 → B（${NAME[B]}），掌心推出 → F：<b>${NAME[F]}</b>。`};
+ },
+ free(){return {mode:'free',text:'自由練習：把右手放進鏡頭，看系統讀到拇指、四指、掌心各指向哪裡。可先用這裡確認偵測準不準。',
+   pose:{},roles:{thumb:'拇指',fingers:'四指',palm:'掌心'},hidden:null,ask:null,explain:''}}
+};
+const MODES=[['wire','直導線'],['coil','螺線管・線圈'],['palm','導線受力'],['charge','帶電粒子'],['free','自由練習']];
+const TIPS={
+ wire:'安培右手定則：右手握住導線，拇指指電流方向，四指彎曲的方向就是磁場繞行的方向。',
+ coil:'螺線管右手定則：四指順著電流繞行的方向彎，拇指所指就是 N 極（管內磁場方向）。',
+ palm:'右手開掌定則：拇指指電流 I，四指指磁場 B，掌心推出去的方向就是磁力 F。',
+ charge:'帶電粒子：正電荷拇指指 v，負電荷拇指指 −v；四指指 B，掌心推出為磁力 F。',
+ free:'拇指＝大拇指伸出的方向；四指＝四根手指伸直的方向；掌心＝手掌面向的方向。'};
+
+/* ---------- 示意圖 ---------- */
+const C=[200,150];
+const sv=k=>({R:[1,0],L:[-1,0],U:[0,-1],D:[0,1]})[k];
+const isIn=k=>k==='R'||k==='L'||k==='U'||k==='D';
+function arrow(x1,y1,x2,y2,c,w=3){return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:var(--${c})" stroke-width="${w}" marker-end="url(#m-${c})"/>`}
+function sym(x,y,k,c,r=10){
+  let s=`<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--card);stroke:var(--${c})" stroke-width="2.2"/>`;
+  if(k==='O')s+=`<circle cx="${x}" cy="${y}" r="${r*.28}" style="fill:var(--${c})"/>`;
+  else{const d=r*.55;s+=`<path d="M${x-d} ${y-d}L${x+d} ${y+d}M${x+d} ${y-d}L${x-d} ${y+d}" style="stroke:var(--${c})" stroke-width="2.2"/>`}
+  return s;}
+const txt=(x,y,t,c='ink',sz=18,w=700,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" dominant-baseline="middle" font-size="${sz}" font-weight="${w}" style="fill:var(--${c})" font-family="Noto Sans TC,sans-serif">${t}</text>`;
+function field(k){
+  let s='';
+  if(isIn(k)){const v=sv(k);
+    if(v[1]===0){for(const y of [40,92,208,260]){const a=v[0]>0?24:376;s+=arrow(a,y,400-a,y,'bf',2.2)}s+=txt(v[0]>0?370:30,22,'B','bf',20)}
+    else{for(const x of [40,92,308,360]){const a=v[1]>0?18:282;s+=arrow(x,a,x,300-a,'bf',2.2)}s+=txt(66,v[1]>0?286:14,'B','bf',20)}
+  }else{
+    for(let x=40;x<=360;x+=64)for(let y=34;y<=270;y+=58){if(Math.hypot(x-C[0],y-C[1])<78)continue;s+=sym(x,y,k,'bf',8)}
+    s+=txt(18,16,'B','bf',20,700,'start');
+  }
+  return s;}
+function wire(k,show){
+  if(isIn(k)){const v=sv(k),p=[-v[1],v[0]];
+    let s=`<line x1="${C[0]-v[0]*190}" y1="${C[1]-v[1]*190}" x2="${C[0]+v[0]*190}" y2="${C[1]+v[1]*190}" style="stroke:var(--cu)" stroke-width="7" stroke-linecap="round"/>`;
+    if(show)s+=arrow(C[0]-v[0]*30,C[1]-v[1]*30,C[0]+v[0]*40,C[1]+v[1]*40,'cu',0.1)+`<polygon points="${C[0]+v[0]*58},${C[1]+v[1]*58} ${C[0]+v[0]*36+p[0]*13},${C[1]+v[1]*36+p[1]*13} ${C[0]+v[0]*36-p[0]*13},${C[1]+v[1]*36-p[1]*13}" style="fill:var(--cu)"/>`;
+    s+=txt(C[0]-v[0]*120+p[0]*22,C[1]-v[1]*120+p[1]*22,show?'I':'I = ?','cu',19);
+    return s;}
+  let s=show?sym(C[0],C[1],k,'cu',20):`<circle cx="${C[0]}" cy="${C[1]}" r="20" style="fill:var(--card);stroke:var(--cu)" stroke-width="3"/>`+txt(C[0],C[1]+1,'?','cu',20);
+  return s+txt(C[0]+34,C[1]-30,show?'I':'I = ?','cu',19);}
+function vec(k,c,label,ox=0,oy=0,len=88,start=0){
+  if(isIn(k)){const v=sv(k);return arrow(C[0]+ox+v[0]*start,C[1]+oy+v[1]*start,C[0]+ox+v[0]*len,C[1]+oy+v[1]*len,c,4)+txt(C[0]+ox+v[0]*(len-6)-v[1]*20+v[0]*0,C[1]+oy+v[1]*(len-6)+v[0]*-20,label,c,19)}
+  const x=C[0]+ox-58,y=C[1]+oy-52;return sym(x,y,k,c,13)+txt(x-24,y,label,c,19);}
+function coilSide(q,reveal){
+  const horiz=(q.axis==='R'||q.axis==='L'),a=horiz?[1,0]:[0,1],f=sv(q.front),n=6,gap=horiz?36:30,h=horiz?62:80,s=10;
+  let back='',front='';
+  for(let i=0;i<n;i++){const c=[C[0]+a[0]*(i-(n-1)/2)*gap,C[1]+a[1]*(i-(n-1)/2)*gap];
+    const p1=[c[0]-f[0]*h-a[0]*s,c[1]-f[1]*h-a[1]*s],p2=[c[0]+f[0]*h+a[0]*s,c[1]+f[1]*h+a[1]*s],m=[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2];
+    front+=`<polyline points="${p1} ${m} ${p2}" fill="none" style="stroke:var(--cu)" stroke-width="5" stroke-linecap="round" marker-mid="url(#m-cu)"/>`;
+    if(i<n-1){const c2=[c[0]+a[0]*gap,c[1]+a[1]*gap];back+=`<line x1="${p2[0]}" y1="${p2[1]}" x2="${c2[0]-f[0]*h-a[0]*s}" y2="${c2[1]-f[1]*h-a[1]*s}" style="stroke:var(--cu)" stroke-width="3" stroke-dasharray="5 5" opacity=".55"/>`}}
+  const L=(n-1)/2*gap+(horiz?62:32),lab=k=>({R:'右端',L:'左端',U:'上端',D:'下端'})[k];
+  let t='';
+  for(const k of horiz?['L','R']:['U','D']){const v=sv(k),x=C[0]+v[0]*L,y=C[1]+v[1]*L;
+    const nEnd=k===q.axis,tag=(q.showN||reveal)?(nEnd?'N':'S'):lab(k);
+    t+=txt(x,y,tag,(q.showN||reveal)?(nEnd?'fr':'bf'):'mute',(q.showN||reveal)?24:16)}
+  if(reveal)t+=arrow(C[0]-a[0]*0,C[1],C[0]+sv(q.axis)[0]*70,C[1]+sv(q.axis)[1]*70,'fr',3);
+  return back+front+t+txt(horiz?200:12,horiz?24:20,'實線＝靠近你這一側','mute',13,500,horiz?'middle':'start');}
+function coilFace(q,reveal){
+  const r=88,sw=q.ccw?0:1;let s=`<circle cx="${C[0]}" cy="${C[1]}" r="${r}" fill="none" style="stroke:var(--cu)" stroke-width="6"/>`;
+  for(const th0 of [0,90,180,270]){const t1=th0*Math.PI/180,t2=(th0+(q.ccw?35:-35))*Math.PI/180;
+    s+=`<path d="M${C[0]+r*Math.cos(t1)} ${C[1]-r*Math.sin(t1)} A${r} ${r} 0 0 ${sw} ${C[0]+r*Math.cos(t2)} ${C[1]-r*Math.sin(t2)}" fill="none" style="stroke:var(--cu)" stroke-width="6" marker-end="url(#m-cu)"/>`}
+  s+=txt(C[0]+r+22,C[1]+40,'I','cu',19);
+  if(q.showN||reveal)s+=sym(C[0],C[1],q.axis,'fr',18)+txt(C[0],C[1]+38,'N 極方向','fr',14,500);
+  return s;}
+function render(q,reveal=false){
+  let s='';
+  if(q.mode==='wire'){
+    s+=wire(q.W,true);
+    const off=isIn(q.W)?85:100,pv=sv(q.r),P=[C[0]+pv[0]*off,C[1]+pv[1]*off];
+    if(!isIn(q.W)&&reveal)s+=`<circle cx="${C[0]}" cy="${C[1]}" r="${off}" fill="none" style="stroke:var(--bf)" stroke-width="2" stroke-dasharray="6 6"/>`;
+    if(reveal){ if(isIn(q.B)){const b=sv(q.B);s+=arrow(P[0],P[1],P[0]+b[0]*60,P[1]+b[1]*60,'bf',4)}else s+=sym(P[0],P[1],q.B,'bf',13);}
+    else s+=`<circle cx="${P[0]}" cy="${P[1]}" r="5" style="fill:var(--ink)"/>`;
+    s+=txt(P[0]+20,P[1]-20,'P','ink',18);
+  }else if(q.mode==='coil'){s+=q.kind==='side'?coilSide(q,reveal):coilFace(q,reveal)}
+  else if(q.mode==='palm'){
+    if(q.unk!=='B'||reveal)s+=field(q.B);else s+=txt(18,18,'B = ?','bf',19,700,'start');
+    s+=wire(q.I,q.unk!=='I'||reveal);
+    if(q.unk!=='F'||reveal)s+=vec(q.F,'fr','F',0,0,95,isIn(q.I)?0:24);else s+=`<rect x="292" y="266" width="76" height="32" rx="6" style="fill:var(--card)"/>`+txt(330,282,'F = ?','fr',19);
+  }else if(q.mode==='charge'){
+    s+=field(q.B);
+    s+=`<circle cx="${C[0]}" cy="${C[1]}" r="18" style="fill:var(--card);stroke:var(--ink)" stroke-width="2.5"/>`+txt(C[0],C[1]+1,q.neg?'−':'+','ink',24);
+    s+=vec(q.v,'ink','v',0,0,95,22);
+    if(reveal)s+=vec(q.F,'fr','F',0,0,95,22);
+    else s+=`<rect x="292" y="266" width="76" height="32" rx="6" style="fill:var(--card)"/>`+txt(330,282,'F = ?','fr',19);
+  }else{
+    s+=txt(200,120,'拇指','cu',22)+txt(200,152,'四指','bf',22)+txt(200,184,'掌心','fr',22)+txt(200,230,'鏡頭畫面中的三色箭頭即為偵測結果','mute',14,500);
+  }
+  const mk=c=>`<marker id="m-${c}" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--${c})"/></marker>`;
+  return `<svg viewBox="0 0 400 300" role="img" aria-label="題目示意圖"><defs>${['bf','cu','fr','ink'].map(mk).join('')}</defs>${s}</svg>`;
+}
+
+/* ---------- 狀態與介面 ---------- */
+const $=id=>document.getElementById(id);
+let mode='palm',q=null,step='ask',answered=false,camOn=false,holdStart=0,wrongStart=0,hinted=false,penalized=false;
+let score={ok:0,n:0,streak:0};
+try{const s=JSON.parse(localStorage.getItem('rhr-score')||'null');if(s)score=s}catch(e){}
+$('tabs').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}" aria-pressed="${k===mode}">${n}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;
+  for(const x of $('tabs').children)x.setAttribute('aria-pressed',x.dataset.m===mode);newQ()});
+$('tips').addEventListener('change',()=>$('tip').classList.toggle('hidden',!$('tips').checked));
+$('next').addEventListener('click',newQ);
+
+function showScore(){$('sc').textContent=`${score.ok} / ${score.n}`;$('st').textContent=score.streak;
+  try{localStorage.setItem('rhr-score',JSON.stringify(score))}catch(e){}}
+function newQ(){
+  q=GEN[mode]();answered=false;holdStart=0;wrongStart=0;hinted=false;penalized=false;
+  $('prompt').innerHTML=q.text;$('fig').innerHTML=render(q);$('tip').textContent=TIPS[mode];
+  $('feedback').textContent='';$('feedback').className='';$('next').classList.add('hidden');
+  step=(camOn&&Object.keys(q.pose).length)?'pose':'ask';
+  buildRows();layoutAsk();setStatus('');
+}
+function layoutAsk(){
+  const card=$('askCard');
+  if(!q.ask){card.classList.add('hidden');return}card.classList.remove('hidden');
+  if(step==='pose'){
+    $('askQ').textContent=q.poseIsAnswer?'用手勢作答：擺對並保持約 1 秒就算答對。':'先擺出正確手勢（保持約 1 秒），再回答問題。';
+    $('opts').innerHTML='';return}
+  $('askQ').textContent=q.ask.q;
+  $('opts').innerHTML=q.ask.opts.map(o=>`<button data-k="${o.k}">${o.label}</button>`).join('');
+}
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||answered)return;
+  const ok=b.dataset.k===q.ask.ans;b.classList.add(ok?'right':'wrong');
+  if(!ok){const r=$('opts').querySelector(`[data-k="${q.ask.ans}"]`);if(r)r.classList.add('right')}
+  finish(ok);});
+function finish(ok){
+  answered=true;step='done';score.n++;if(ok){score.ok++;score.streak++}else score.streak=0;showScore();
+  $('feedback').className=ok?'ok':'no';
+  $('feedback').innerHTML=(ok?'<b>答對了！</b> ':'<b>再想想。</b> ')+q.explain;
+  $('fig').innerHTML=render(q,true);$('next').classList.remove('hidden');$('ring').classList.add('hidden');
+  buildRows();
+}
+function setStatus(t,c=''){$('status').textContent=t;$('status').className=c}
+
+/* 讀數列 */
+function buildRows(){
+  $('rows').innerHTML=['thumb','fingers','palm'].map(p=>{
+    const need=q.pose[p],role=q.roles[p],off=(q.mode!=='free'&&!need&&q.hidden!==p&&role==='—')||(q.mode==='coil'||q.mode==='wire')&&p!=='thumb';
+    return `<div class="row${off?' off':''}" id="r-${p}"><span class="nm">${PART[p]}</span><span class="v" id="v-${p}">—</span><span class="bar"><i id="b-${p}"></i></span><span class="tg">${need&&!q.poseIsAnswer&&q.mode!=='charge'?'目標 '+SHORT[need]:(q.hidden===p&&!answered?'自己看手':role)}</span></div>`}).join('');
+}
+function updateRows(parts){
+  for(const p of ['thumb','fingers','palm']){
+    const el=$('r-'+p);if(!el)continue;
+    if(!parts){$('v-'+p).textContent='—';$('b-'+p).style.width='0';el.classList.remove('good');continue}
+    const [k,c]=nearest(parts[p]);
+    if(q.hidden===p&&!answered){$('v-'+p).textContent='？';$('b-'+p).style.width='0';continue}
+    $('v-'+p).textContent=SHORT[k];$('b-'+p).style.width=Math.max(0,c)*100+'%';
+    el.classList.toggle('good',!q.poseIsAnswer&&q.mode!=='charge'&&q.pose[p]===k&&c>=TH);
+  }
+}
+
+/* ---------- 手勢判定 ---------- */
+const TH=0.6,HOLD=800;
+function judge(parts,isRight){
+  if(!q||step!=='pose')return;
+  const need=Object.entries(q.pose);
+  if(!isRight){holdStart=0;setStatus('偵測到的是左手！請換右手（若確定是右手，勾選下方「對調」）。','warn');return}
+  const res=need.map(([p,k])=>{const [nk,c]=nearest(parts[p]);return {p,k,nk,c,ok:nk===k&&c>=TH}});
+  const now=performance.now();
+  if(res.every(r=>r.ok)){
+    wrongStart=0;if(!holdStart)holdStart=now;const pr=Math.min(1,(now-holdStart)/HOLD);
+    $('ring').classList.remove('hidden');$('ringArc').setAttribute('stroke-dasharray',`${pr*163} 999`);
+    setStatus('手勢正確，保持住…','good');
+    if(pr>=1){$('ring').classList.add('hidden');
+      if(q.poseIsAnswer){finish(!penalized);return}
+      step='ask';layoutAsk();setStatus('手勢正確！現在看你的手回答下面的問題。','good');}
+    return;}
+  holdStart=0;$('ring').classList.add('hidden');
+  if(res.every(r=>r.c>=TH)){
+    if(!wrongStart)wrongStart=now;
+    if(now-wrongStart>1500){
+      const bad=res.filter(r=>!r.ok).map(r=>`${PART[r.p]}現在${NAME[r.nk]}`).join('，');
+      setStatus(q.mode==='charge'?'拇指或四指方向不對——想想電荷的正負與磁場方向。':`${bad}——${q.poseIsAnswer?'和答案不同，再想想看。':'和題目給的不一樣，調整一下。'}`,'warn');
+      if(q.poseIsAnswer&&!penalized){penalized=true}
+    }else setStatus('');
+  }else{wrongStart=0;setStatus('把手擺正一點，讓方向更明確。')}
+}
+
+/* ---------- 鏡頭 ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let video,mpHands,mpCam,sm=null;
+const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function onResults(res){
+  const W=cv.width,H=cv.height;
+  ctx.save();ctx.translate(W,0);ctx.scale(-1,1);ctx.drawImage(res.image,0,0,W,H);ctx.restore();
+  const lms=res.multiHandLandmarks||[],wl=res.multiHandWorldLandmarks||[],hd=res.multiHandedness||[];
+  const swap=$('swap').checked;
+  let idx=-1,leftSeen=false;
+  hd.forEach((h,i)=>{const lab=h.label||(h[0]&&h[0].label);const right=swap?lab==='Left':lab==='Right';if(right&&idx<0)idx=i;else if(!right)leftSeen=true});
+  for(let i=0;i<lms.length;i++){const pts=lms[i],mine=i===idx;
+    ctx.strokeStyle=mine?'rgba(255,255,255,.85)':'rgba(255,120,120,.6)';ctx.lineWidth=3;
+    ctx.beginPath();for(const [a,b] of LINKS){ctx.moveTo(pts[a].x*W,pts[a].y*H);ctx.lineTo(pts[b].x*W,pts[b].y*H)}ctx.stroke();
+    ctx.fillStyle=mine?'#fff':'#f88';for(const p of pts){ctx.beginPath();ctx.arc(p.x*W,p.y*H,3,0,7);ctx.fill()}}
+  if(idx<0){sm=null;updateRows(null);
+    if(step==='pose')setStatus(leftSeen?'偵測到的是左手！請換右手（若確定是右手，勾選下方「對調」）。':'把右手放進畫面中。',leftSeen?'warn':'');
+    return}
+  const src=wl[idx]&&wl[idx].length===21?wl[idx]:lms[idx].map(p=>({x:p.x*W,y:p.y*H,z:p.z*W}));
+  const raw=analyze(src);
+  if(!sm)sm=raw;else for(const p of ['thumb','fingers','palm'])sm[p]=nrm(sm[p].map((x,i)=>x*.6+raw[p][i]*.4));
+  updateRows(sm);drawVecs(lms[idx]);judge(sm,true);
+}
+function drawVecs(pts){
+  const W=cv.width,H=cv.height,o=[pts[9].x*W,pts[9].y*H];
+  const col={thumb:'#e0954e',fingers:'#62a8ea',palm:'#ff5f68'};
+  for(const p of ['thumb','fingers','palm']){
+    if(q&&q.hidden===p&&!answered)continue;
+    const v=sm[p],dx=v[0]*90,dy=-v[1]*90,ex=o[0]+dx,ey=o[1]+dy;
+    ctx.strokeStyle=col[p];ctx.fillStyle=col[p];ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(ex,ey);ctx.stroke();
+    if(Math.abs(v[2])>.6){ctx.beginPath();ctx.arc(ex,ey,11,0,7);ctx.lineWidth=3;ctx.stroke();
+      if(v[2]>0){ctx.beginPath();ctx.arc(ex,ey,3.5,0,7);ctx.fill()}else{ctx.beginPath();ctx.moveTo(ex-6,ey-6);ctx.lineTo(ex+6,ey+6);ctx.moveTo(ex+6,ey-6);ctx.lineTo(ex-6,ey+6);ctx.stroke()}}
+    else{const a=Math.atan2(dy,dx);ctx.beginPath();ctx.moveTo(ex+Math.cos(a)*10,ey+Math.sin(a)*10);ctx.lineTo(ex+Math.cos(a+2.4)*12,ey+Math.sin(a+2.4)*12);ctx.lineTo(ex+Math.cos(a-2.4)*12,ey+Math.sin(a-2.4)*12);ctx.fill()}
+  }
+}
+function startCam(){
+  if(!window.Hands||!window.Camera){$('camMsg').innerHTML='<div>手部追蹤模組載入失敗，請檢查網路後重新整理。</div>';return}
+  $('camMsg').innerHTML='<div>啟動鏡頭與模型中…（第一次約需數秒）</div>';
+  video=document.createElement('video');video.playsInline=true;video.muted=true;
+  mpHands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+  mpHands.setOptions({maxNumHands:2,modelComplexity:1,selfieMode:true,minDetectionConfidence:.6,minTrackingConfidence:.5});
+  mpHands.onResults(onResults);
+  mpCam=new Camera(video,{onFrame:async()=>{await mpHands.send({image:video})},width:640,height:480});
+  mpCam.start().then(()=>{camOn=true;$('camMsg').classList.add('hidden');$('camStop').classList.remove('hidden');
+    if(q&&!answered&&Object.keys(q.pose).length){step='pose';layoutAsk()}}).catch(err=>{
+    $('camMsg').innerHTML='<div>無法開啟鏡頭（'+String(err&&err.name||err).replace(/[<>&]/g,'')+'）。<br>請允許瀏覽器使用相機，或直接用按鈕作答。</div>'});
+}
+function stopCam(){try{mpCam&&mpCam.stop()}catch(e){}try{video&&video.srcObject&&video.srcObject.getTracks().forEach(t=>t.stop())}catch(e){}
+  camOn=false;sm=null;ctx.clearRect(0,0,cv.width,cv.height);$('camStop').classList.add('hidden');
+  $('camMsg').innerHTML='<div>鏡頭已關閉。<br><button id="camBtn2">重新開啟鏡頭</button></div>';$('camMsg').classList.remove('hidden');
+  $('camBtn2').addEventListener('click',startCam);$('ring').classList.add('hidden');
+  if(step==='pose'){step='ask';layoutAsk()}updateRows(null);setStatus('');}
+$('camBtn').addEventListener('click',startCam);$('camStop').addEventListener('click',stopCam);
+
+showScore();newQ();
+window.__rhr={analyze,GEN,render,nearest,crossK};
+}
+</script>
+</body>
+</html>
